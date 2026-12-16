@@ -15,6 +15,7 @@
   .quadro { position: relative; border-radius: 18px; overflow: hidden; background: #000; aspect-ratio: 3/4; border: 3px solid #34D1BF; }
   .quadro video { width: 100%; height: 100%; object-fit: cover; }
   #meu { transform: scaleX(-1); }
+  .quadro #eu { position: absolute; right: 10px; top: 10px; width: 32%; height: auto; aspect-ratio: 3/4; border: 2px solid #eef2f8; border-radius: 12px; transform: scaleX(-1); background: #000; }
   .etiqueta { position: absolute; left: 12px; bottom: 12px; background: #34D1BF; color: #0B1324; font-weight: 700; padding: 4px 14px; border-radius: 99px; font-size: 14px; }
   label { display: block; margin: 14px 0 4px; color: #A7B4C8; font-size: 14px; }
   input, select, button { font: inherit; width: 100%; padding: 13px; border-radius: 12px; border: 1px solid #2b416b; background: #132443; color: inherit; }
@@ -48,7 +49,7 @@
   </section>
 
   <section id="sala" hidden>
-    <div class="quadro"><video id="dele" autoplay playsinline></video><span class="etiqueta">Apresentador</span></div>
+    <div class="quadro"><video id="dele" autoplay playsinline></video><video id="eu" autoplay playsinline muted aria-label="Sua imagem"></video><span class="etiqueta">Apresentador</span></div>
     <div class="aviso" id="status">Entrando…</div>
     <button id="som" class="quieto" hidden>🔊 Toque para ouvir</button>
     <button id="microfone" class="quieto">Desligar meu microfone</button>
@@ -89,6 +90,7 @@ async function testar() {
 async function entrar() {
   $('preparo').hidden = true; $('sala').hidden = false;
   $('titulo').textContent = 'Sala de espera';
+  $('eu').srcObject = fluxo;   // a pessoa continua se vendo, no canto
   try {
     envio = new VDONinjaSDK({ salt: 'vdo.ninja' });
     await envio.connect();
