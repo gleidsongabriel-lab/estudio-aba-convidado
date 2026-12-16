@@ -26,6 +26,8 @@
   .barra i { display: block; height: 100%; width: 0; background: #34D1BF; transition: width .1s; }
   .aviso { background: #132443; border-radius: 12px; padding: 12px 14px; margin-top: 14px; font-size: 14px; }
   [hidden] { display: none !important; }
+  body.no-ar .quadro { border-color: #ff4d5e; }
+  body.no-ar h1 { color: #ff4d5e; }
 </style>
 </head>
 <body>
@@ -43,7 +45,7 @@
     </div>
     <label>Fale alguma coisa: a barra precisa se mexer</label>
     <div class="barra"><i id="nivel"></i></div>
-    <div class="aviso">🎧 Use fone de ouvido, para não dar eco.</div>
+    <div class="aviso">🎧 Use fone de ouvido, para não dar eco.<br>💡 Deixe uma luz na frente do seu rosto.</div>
     <button id="testar">Testar câmera e microfone</button>
     <button id="entrar" disabled>Entrar na sala de espera</button>
   </section>
@@ -87,12 +89,24 @@ async function testar() {
   $('testar').disabled = false;
 }
 
+// o apresentador avisa quando coloca ou tira do ar; sem aviso por 7 s, volta a "sala de espera"
+let validade;
+function mostrarNoAr(sim) {
+  document.body.classList.toggle('no-ar', sim);
+  $('titulo').textContent = sim ? '● Você está no ar' : 'Sala de espera';
+  clearTimeout(validade);
+  if (sim) validade = setTimeout(() => mostrarNoAr(false), 7000);
+}
+
 async function entrar() {
   $('preparo').hidden = true; $('sala').hidden = false;
   $('titulo').textContent = 'Sala de espera';
   $('eu').srcObject = fluxo;   // a pessoa continua se vendo, no canto
   try {
     envio = new VDONinjaSDK({ salt: 'vdo.ninja' });
+    envio.addEventListener('dataReceived', (e) => {
+      if (typeof e.detail.data?.noAr === 'boolean') mostrarNoAr(e.detail.data.noAr);
+    });
     await envio.connect();
     await envio.publish(fluxo, { streamID: convite, label: $('nome').value.trim() || 'Convidado' });
     $('status').textContent = 'Pronto! Aguarde: o apresentador já vai falar com você.';
