@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Estúdio ABA · Convidado</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; font: 16px/1.45 system-ui, sans-serif; color: #eef2f8;
+         background: radial-gradient(1200px 600px at 50% -10%, #1d3560, #0B1324 70%); }
+  main { max-width: 460px; margin: 0 auto; padding: 22px 18px 32px; }
+  .marca { color: #34D1BF; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; font-size: 13px; }
+  h1 { font-size: 26px; margin: 4px 0 14px; line-height: 1.2; }
+  .quadro { position: relative; border-radius: 18px; overflow: hidden; background: #000; aspect-ratio: 3/4; border: 3px solid #34D1BF; }
+  .quadro video { width: 100%; height: 100%; object-fit: cover; }
+  #meu { transform: scaleX(-1); }
+  .etiqueta { position: absolute; left: 12px; bottom: 12px; background: #34D1BF; color: #0B1324; font-weight: 700; padding: 4px 14px; border-radius: 99px; font-size: 14px; }
+  label { display: block; margin: 14px 0 4px; color: #A7B4C8; font-size: 14px; }
+  input, select, button { font: inherit; width: 100%; padding: 13px; border-radius: 12px; border: 1px solid #2b416b; background: #132443; color: inherit; }
+  button { border: 0; font-weight: 800; background: #34D1BF; color: #0B1324; margin-top: 14px; cursor: pointer; }
+  button.quieto { background: #132443; color: #eef2f8; }
+  button:disabled { opacity: .5; }
+  .barra { height: 10px; border-radius: 9px; background: #132443; overflow: hidden; }
+  .barra i { display: block; height: 100%; width: 0; background: #34D1BF; transition: width .1s; }
+  .aviso { background: #132443; border-radius: 12px; padding: 12px 14px; margin-top: 14px; font-size: 14px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="marca">Estúdio ABA</div>
+  <h1 id="titulo">Você foi convidado para a live</h1>
+
+  <section id="preparo">
+    <div class="quadro"><video id="meu" autoplay playsinline muted></video></div>
+    <label for="nome">Seu nome, como vai aparecer</label>
+    <input id="nome" maxlength="40" autocomplete="name">
+    <div id="escolhas" hidden>
+      <label for="camera">Câmera</label><select id="camera"></select>
+      <label for="mic">Microfone</label><select id="mic"></select>
+    </div>
+    <label>Fale alguma coisa: a barra precisa se mexer</label>
+    <div class="barra"><i id="nivel"></i></div>
+    <div class="aviso">🎧 Use fone de ouvido, para não dar eco.</div>
+    <button id="testar">Testar câmera e microfone</button>
+    <button id="entrar" disabled>Entrar na sala de espera</button>
+  </section>
+
+  <section id="sala" hidden>
+    <div class="quadro"><video id="dele" autoplay playsinline></video><span class="etiqueta">Apresentador</span></div>
+    <div class="aviso" id="status">Entrando…</div>
+    <button id="som" class="quieto" hidden>🔊 Toque para ouvir</button>
+    <button id="microfone" class="quieto">Desligar meu microfone</button>
+    <button id="sair" class="quieto">Sair</button>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/gh/steveseguin/ninjasdk@v1.6.2/vdoninja-sdk.min.js"></script>
+<script src="midia.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const convite = (new URLSearchParams(location.search).get('c') || '').replace(/\W/g, '');
+let fluxo, ctx, medidor, envio, recebe, chegou = false;
+
+async function testar() {
+  $('testar').disabled = true;
+  try {
+    const novo = await abrirMidia($('camera').value, $('mic').value);
+    fluxo?.getTracks().forEach(t => t.stop());
+    fluxo = novo;
+    $('meu').srcObject = fluxo;
+    ctx ??= new AudioContext();
+    clearInterval(medidor);
+    medidor = medir(ctx, fluxo, (v) => { $('nivel').style.width = Math.min(100, v * 500) + '%'; });
+    const lista = await navigator.mediaDevices.enumerateDevices();
+    for (const [id, tipo] of [['camera', 'videoinput'], ['mic', 'audioinput']]) {
+      const atual = $(id).value;
+      $(id).replaceChildren(...lista.filter(d => d.kind === tipo).map((d, i) => new Option(d.label || tipo + ' ' + (i + 1), d.deviceId)));
+      if (atual) $(id).value = atual;
+    }
+    $('escolhas').hidden = false;
+    $('entrar').disabled = !convite;
+  } catch (e) {
+    alert('Não consegui abrir a câmera ou o microfone. Permita o acesso no navegador e tente de novo.\n' + e.message);
+  }
+  $('testar').disabled = false;
+}
+
+async function entrar() {
+  $('preparo').hidden = true; $('sala').hidden = false;
+  $('titulo').textContent = 'Sala de espera';
+  try {
+    envio = new VDONinjaSDK({ salt: 'vdo.ninja' });
+    await envio.connect();
+    await envio.publish(fluxo, { streamID: convite, label: $('nome').value.trim() || 'Convidado' });
+    $('status').textContent = 'Pronto! Aguarde: o apresentador já vai falar com você.';
+    recebe = new VDONinjaSDK({ salt: 'vdo.ninja' });
+    receber(recebe, convite + '_host', $('dele'), {
+      chegou: () => { $('status').textContent = 'Você está vendo e ouvindo o apresentador.'; },
+      saiu: () => { $('status').textContent = 'Aguardando o apresentador…'; },
+      bloqueado: () => { $('som').hidden = false; },
+    });
+  } catch (e) { $('status').textContent = 'Não foi possível entrar: ' + e.message; }
+}
+
+$('testar').onclick = testar;
+$('camera').onchange = $('mic').onchange = testar;
+$('entrar').onclick = entrar;
+$('som').onclick = () => { $('dele').play(); $('som').hidden = true; };
+$('microfone').onclick = () => {
+  const t = fluxo.getAudioTracks()[0];
+  t.enabled = !t.enabled;
+  $('microfone').textContent = t.enabled ? 'Desligar meu microfone' : 'Ligar meu microfone';
+};
+$('sair').onclick = () => location.reload();
+if (!convite) $('titulo').textContent = 'Este link está incompleto. Peça outro ao apresentador.';
+</script>
+</body>
+</html>
